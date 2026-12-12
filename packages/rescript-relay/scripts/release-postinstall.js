@@ -10,7 +10,6 @@
 var path = require("path");
 var cp = require("child_process");
 var fs = require("fs");
-var { isNonGlibcLinux } = require("detect-libc");
 var platform = process.platform;
 
 function getRelayCompilerPlatformSuffix() {
@@ -20,13 +19,15 @@ function getRelayCompilerPlatformSuffix() {
     return "macos-x64";
   } else if (process.platform === "darwin" && process.arch === "arm64") {
     return "macos-arm64";
-  } else if (process.platform === "linux" && isNonGlibcLinux) {
-    return "linux-musl";
   } else if (process.platform === "linux" && process.arch === "x64") {
-    return "linux-x64";
+    // Like upstream Relay, use static musl on both glibc and musl distributions.
+    // Retain the existing linux-musl artifact name for now.
+    return "linux-musl";
   }
 
-  return "linux-x64";
+  throw new Error(
+    "rescript-relay: no compiler is bundled for " + process.platform + "/" + process.arch
+  );
 }
 
 /**
@@ -93,6 +94,9 @@ function ppxArch() {
 }
 
 function copyPlatformBinaries(platform) {
+  // Reject unsupported targets before copying any binaries.
+  var platformSuffix = getRelayCompilerPlatformSuffix();
+
   /**
    * Copy the PPX
    */
@@ -107,8 +111,6 @@ function copyPlatformBinaries(platform) {
   /**
    * Copy the Relay compiler
    */
-
-  var platformSuffix = getRelayCompilerPlatformSuffix();
 
   const rescriptRelayCompilerFinalPath = path.join(
     __dirname,
@@ -126,6 +128,33 @@ function copyPlatformBinaries(platform) {
     );
   }
   fs.chmodSync(rescriptRelayCompilerFinalPath, 0o777);
+
+  // Exercise the OS loader now, rather than failing on the first compilation.
+  // --version does not load a consumer project or require Watchman.
+  // Check existing executables too, so install retries cannot bypass validation.
+  var result = cp.spawnSync(rescriptRelayCompilerFinalPath, ["--version"], {
+    encoding: "utf8",
+    timeout: 10000,
+    maxBuffer: 64 * 1024,
+  });
+  if (result.error || result.signal || result.status !== 0) {
+    var details = [
+      result.error && result.error.message,
+      result.signal && "signal: " + result.signal,
+      "exit status: " + result.status,
+      result.stderr && result.stderr.trim(),
+      result.stdout && result.stdout.trim(),
+    ].filter(Boolean).join("\n");
+    throw new Error(
+      "rescript-relay: the bundled Relay compiler (" + platformSuffix +
+      ") cannot run on " + process.platform + "/" + process.arch + ".\n" +
+      "Installation stopped before removing the bundled binaries.\n" +
+      "Check OS/CPU compatibility, executable permissions and the diagnostics below. " +
+      "The Linux x64 compiler is statically linked and does not require system " +
+      "musl or OpenSSL libraries.\n" +
+      "Compiler: " + rescriptRelayCompilerFinalPath + "\n" + details
+    );
+  }
 }
 
 function unlinkIfNotExistsSync(path) {
@@ -139,10 +168,6 @@ function removeInitialBinaries() {
   unlinkIfNotExistsSync(path.join(__dirname, "ppx-macos-latest"));
   unlinkIfNotExistsSync(path.join(__dirname, "ppx-windows-latest"));
   unlinkIfNotExistsSync(path.join(__dirname, "ppx-linux"));
-  fs.rmSync(path.join(__dirname, "relay-compiler-linux-x64"), {
-    recursive: true,
-    force: true,
-  });
   fs.rmSync(path.join(__dirname, "relay-compiler-macos-x64"), {
     recursive: true,
     force: true,

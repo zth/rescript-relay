@@ -83,8 +83,5 @@
     "relay-test-utils": {
       "optional": true
     }
-  },
-  "dependencies": {
-    "detect-libc": "^2.0.1"
   }
 }
