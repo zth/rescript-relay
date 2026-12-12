@@ -12,6 +12,17 @@ Check out the [documentation](https://rescript-relay-documentation.vercel.app).
 
 Also, check out the [changelog](CHANGELOG.md) - things will continue to change between versions (including breaking changes, although we'll try and keep them to a minimum) as we iterate and reach a stable version.
 
+## Linux compiler
+
+The Linux x64 Relay compiler uses a single statically linked musl build on both
+musl- and glibc-based distributions, following upstream Relay's approach. It does
+not require system musl or OpenSSL libraries. Linux ARM64 is not bundled.
+
+Installation checks that the compiler can start and reports failures immediately.
+Using `--ignore-scripts` skips this check. The PPX and ReScript toolchain have their
+own platform requirements; this is not a guarantee of compatibility with every
+Linux environment.
+
 ## What it looks like
 
 Your components define what data they need through `%relay()`.
