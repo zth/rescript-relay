@@ -87,11 +87,27 @@ jobs:
         env:
           CI: true
       - name: Set up OCaml
+        if: matrix.platform != 'macos-15-intel'
         uses: ocaml/setup-ocaml@v3
         with:
           ocaml-compiler: "4.14"
           dune-cache: true
           cache-prefix: "v1"
+      - name: Set up OCaml on Intel macOS
+        if: matrix.platform == 'macos-15-intel'
+        run: |
+          # setup-ocaml installs Darcs, which Homebrew builds from source on this runner.
+          opam_dir="$RUNNER_TEMP/ppx-opam"
+          mkdir -p "$opam_dir"
+          curl --fail --silent --show-error --location \
+            https://github.com/ocaml/opam/releases/download/2.6.1/opam-2.6.1-x86_64-macos \
+            --output "$opam_dir/opam"
+          printf '%s  %s\n' c5bb19c813ae9a4317b5ff2845ba52a51c96648c08faa0ecc14900fb61b198c7 "$opam_dir/opam" | shasum -a 256 -c
+          chmod +x "$opam_dir/opam"
+          "$opam_dir/opam" init --bare --no-setup --yes default https://opam.ocaml.org
+          "$opam_dir/opam" switch create ppx ocaml-base-compiler.4.14.5 --yes
+          echo "$opam_dir" >> "$GITHUB_PATH"
+          echo "OPAMYES=1" >> "$GITHUB_ENV"
       - name: Install PPX dependencies
         working-directory: packages/rescript-relay/rescript-relay-ppx
         run: opam install . --deps-only
