@@ -1,5 +1,10 @@
 # master
 
+# 4.6.2
+
+- Ship the statically linked musl Relay compiler on Linux x64 and remove the unused glibc build.
+- Check that the selected compiler starts during installation and report startup failures before removing bundled binaries.
+
 # 4.6.1
 
 - Update the Relay compiler fork to fix architecture-dependent ordering of converter input objects, producing consistent generated output on x86_64 and ARM64. https://github.com/zth/relay/pull/41
